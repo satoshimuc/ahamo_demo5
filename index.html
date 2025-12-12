@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ahamo Music Mood 診断</title>
+    <!-- Noto Sans JP Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --ahamo-bg: #F5F6F8;
+            --ahamo-white: #FFFFFF;
+            --ahamo-text: #333333;
+            --ahamo-cyan: #00D1C1;
+            --ahamo-blue: #2E6EE6;
+            --ahamo-yellow: #EAFF00;
+            --ahamo-red: #FF5C5C;
+            --ahamo-purple: #A085E8;
+            --spotify-green: #1DB954; /* Spotify Brand Color */
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: var(--ahamo-bg);
+            color: var(--ahamo-text);
+            overflow-x: hidden;
+        }
+
+        /* --- Animations --- */
+        .view {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .view.active {
+            display: block;
+            opacity: 1;
+            animation: fadeIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Music Wave Animation */
+        .music-wave {
+            display: flex;
+            align-items: flex-end;
+            height: 30px;
+            gap: 4px;
+        }
+        .bar {
+            width: 6px;
+            background: var(--ahamo-cyan);
+            border-radius: 4px;
+            animation: wave 1s ease-in-out infinite;
+        }
+        .bar:nth-child(2) { animation-delay: 0.1s; height: 60%; background: var(--ahamo-yellow); }
+        .bar:nth-child(3) { animation-delay: 0.2s; height: 80%; background: var(--ahamo-red); }
+        .bar:nth-child(4) { animation-delay: 0.3s; height: 50%; background: var(--ahamo-blue); }
+        
+        @keyframes wave {
+            0%, 100% { height: 20%; }
+            50% { height: 100%; }
+        }
+
+        /* Record Spin Animation */
+        @keyframes spinRecord {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .record-spin {
+            animation: spinRecord 10s linear infinite;
+        }
+
+        /* Option Button Animation */
+        .option-btn {
+            transition: all 0.2s;
+        }
+        .option-btn:active {
+            transform: scale(0.98);
+            background-color: #f0fdfa;
+            border-color: var(--ahamo-cyan);
+        }
+
+        /* Result Card Pop */
+        @keyframes popUp {
+            0% { transform: scale(0.9); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .result-card {
+            animation: popUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* --- Custom UI --- */
+        .hero-pattern {
+            background-image: radial-gradient(var(--ahamo-text) 1px, transparent 1px);
+            background-size: 20px 20px;
+            opacity: 0.05;
+        }
+
+        .gradient-text {
+            background: linear-gradient(45deg, #00D1C1, #A085E8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .spotify-btn {
+            background-color: var(--spotify-green);
+            color: white;
+            transition: opacity 0.2s;
+        }
+        .spotify-btn:active {
+            opacity: 0.8;
+        }
+
+        /* Loading Spinner */
+        .loader {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: inline-block;
+            position: relative;
+            border: 3px solid;
+            border-color: var(--ahamo-cyan) var(--ahamo-cyan) transparent transparent;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+        @keyframes rotation {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .safe-area-bottom {
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+    </style>
+</head>
+<body class="safe-area-bottom pb-10">
+
+    <!-- Header -->
+    <header class="bg-white/90 backdrop-blur-md h-[60px] flex items-center justify-between px-4 sticky top-0 z-50 shadow-sm">
+        <div class="flex items-center gap-2 font-bold text-xl text-[#333]">
+            <div class="flex items-center justify-center w-8 h-8 bg-[#333] rounded-full text-white text-xs">
+                ♪
+            </div>
+            <span>ahamo <span class="text-[10px] align-top text-gray-400">× MUSIC</span></span>
+        </div>
+        <div class="text-[10px] font-bold text-[#333] border border-[#333] px-2 py-1 rounded">
+            Collab Campaign
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-md mx-auto">
+
+        <!-- VIEW 1: LP (Landing Page) -->
+        <div id="lp-view" class="view active">
+            <div class="relative bg-white rounded-b-[40px] shadow-sm pb-10 overflow-hidden mb-8">
+                <div class="absolute inset-0 hero-pattern"></div>
+                
+                <div class="relative z-10 pt-10 px-6 text-center">
+                    <div class="inline-block bg-[#EAFF00] px-4 py-1 rounded-full text-xs font-bold mb-4 transform -rotate-2 border border-black/5 shadow-sm">
+                        Music Mood Check
+                    </div>
+                    
+                    <h1 class="text-3xl font-black text-[#333] leading-tight mb-4">
+                        今の気分に<br>
+                        <span class="gradient-text text-4xl drop-shadow-sm">最高の音楽</span>を<br>
+                        レコメンド
+                    </h1>
+
+                    <div class="my-8 relative h-48 flex items-center justify-center">
+                        <!-- Decorative Record & Wave -->
+                        <div class="absolute w-40 h-40 bg-gray-900 rounded-full flex items-center justify-center shadow-xl record-spin border-4 border-gray-800">
+                            <div class="w-16 h-16 bg-[#EAFF00] rounded-full border-4 border-white flex items-center justify-center">
+                                <span class="font-bold text-[8px]">ahamo</span>
+                            </div>
+                        </div>
+                        <div class="absolute -bottom-2 right-10 music-wave bg-white p-2 rounded-lg shadow-sm border border-gray-100">
+                            <div class="bar"></div>
+                            <div class="bar"></div>
+                            <div class="bar"></div>
+                            <div class="bar"></div>
+                        </div>
+                        <div class="absolute top-0 left-6 text-4xl animate-bounce">🎵</div>
+                    </div>
+
+                    <p class="text-gray-500 text-sm mb-8 leading-relaxed font-medium">
+                        3つの質問で今のムードを診断。<br>
+                        人気アーティスト選曲の<br>
+                        今日のおすすめプレイリストをお届け！
+                    </p>
+
+                    <button onclick="startDiagnosis()" class="w-full bg-[#333] text-white text-xl font-bold py-5 rounded-full shadow-lg transform transition active:scale-95 hover:shadow-xl flex items-center justify-center gap-3">
+                        <span>診断して聴く</span>
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </button>
+                    <p class="text-[10px] text-gray-400 mt-3">※Spotifyプレイリストへ遷移します</p>
+                </div>
+            </div>
+            
+            <!-- Appeal Section -->
+            <div class="px-6 pb-10">
+                <div class="flex items-center gap-3 mb-4">
+                    <div class="h-[1px] bg-gray-300 flex-1"></div>
+                    <span class="text-xs font-bold text-gray-400">Supported by ahamo</span>
+                    <div class="h-[1px] bg-gray-300 flex-1"></div>
+                </div>
+                <div class="bg-gradient-to-r from-gray-50 to-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <div class="text-3xl">🎧</div>
+                    <div class="text-left">
+                        <div class="font-bold text-sm text-[#333] mb-1">ギガを気にせず音楽三昧</div>
+                        <div class="text-xs text-gray-500">
+                            ahamoならたっぷり<span class="font-bold text-[#FF5C5C]">30GB</span>。<br>
+                            高音質ストリーミングも余裕で楽しめる！
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: Diagnosis (Quiz) -->
+        <div id="quiz-view" class="view">
+            <div class="pt-6 px-6">
+                <!-- Progress Dots -->
+                <div class="flex justify-center gap-2 mb-8">
+                    <div id="dot-1" class="w-2 h-2 rounded-full bg-[#00D1C1]"></div>
+                    <div id="dot-2" class="w-2 h-2 rounded-full bg-gray-200"></div>
+                    <div id="dot-3" class="w-2 h-2 rounded-full bg-gray-200"></div>
+                </div>
+
+                <!-- Questions Container -->
+                <div id="question-container" class="relative min-h-[400px]">
+                    <!-- Question 1 -->
+                    <div id="q1" class="question-slide">
+                        <div class="text-center mb-8">
+                            <span class="text-[#00D1C1] font-bold text-xs tracking-widest">QUESTION 1</span>
+                            <h2 class="text-2xl font-bold text-[#333] mt-2">今の気分はどっち？</h2>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <button onclick="answer(1, 'A')" class="option-btn bg-white border-2 border-gray-100 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 shadow-sm h-48">
+                                <span class="text-4xl">🔥</span>
+                                <div class="font-bold text-[#333]">テンション<br>上げたい</div>
+                            </button>
+                            <button onclick="answer(1, 'B')" class="option-btn bg-white border-2 border-gray-100 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 shadow-sm h-48">
+                                <span class="text-4xl">☕</span>
+                                <div class="font-bold text-[#333]">まったり<br>チルしたい</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Question 2 -->
+                    <div id="q2" class="question-slide hidden">
+                        <div class="text-center mb-8">
+                            <span class="text-[#00D1C1] font-bold text-xs tracking-widest">QUESTION 2</span>
+                            <h2 class="text-2xl font-bold text-[#333] mt-2">今、どこにいる？</h2>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <button onclick="answer(2, 'A')" class="option-btn w-full bg-white border-2 border-gray-100 p-5 rounded-2xl text-left shadow-sm flex items-center gap-4">
+                                <span class="text-2xl">🏠</span>
+                                <div class="font-bold text-[#333]">自分のお部屋で</div>
+                            </button>
+                            <button onclick="answer(2, 'B')" class="option-btn w-full bg-white border-2 border-gray-100 p-5 rounded-2xl text-left shadow-sm flex items-center gap-4">
+                                <span class="text-2xl">👟</span>
+                                <div class="font-bold text-[#333]">移動中・お出かけ中</div>
+                            </button>
+                            <button onclick="answer(2, 'C')" class="option-btn w-full bg-white border-2 border-gray-100 p-5 rounded-2xl text-left shadow-sm flex items-center gap-4">
+                                <span class="text-2xl">🌊</span>
+                                <div class="font-bold text-[#333]">自然の中・公園など</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Question 3 -->
+                    <div id="q3" class="question-slide hidden">
+                        <div class="text-center mb-8">
+                            <span class="text-[#00D1C1] font-bold text-xs tracking-widest">QUESTION 3</span>
+                            <h2 class="text-2xl font-bold text-[#333] mt-2">もし明日休みなら？</h2>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <button onclick="answer(3, 'A')" class="option-btn w-full bg-white border-2 border-gray-100 p-5 rounded-2xl text-left shadow-sm flex items-center gap-4">
+                                <span class="text-2xl">🚗</span>
+                                <div class="font-bold text-[#333]">ドライブに行く</div>
+                            </button>
+                            <button onclick="answer(3, 'B')" class="option-btn w-full bg-white border-2 border-gray-100 p-5 rounded-2xl text-left shadow-sm flex items-center gap-4">
+                                <span class="text-2xl">🎮</span>
+                                <div class="font-bold text-[#333]">一日中ゲーム・動画</div>
+                            </button>
+                            <button onclick="answer(3, 'C')" class="option-btn w-full bg-white border-2 border-gray-100 p-5 rounded-2xl text-left shadow-sm flex items-center gap-4">
+                                <span class="text-2xl">🧹</span>
+                                <div class="font-bold text-[#333]">部屋の掃除・整理</div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: Analyze Animation -->
+        <div id="analyze-view" class="view">
+            <div class="min-h-[80vh] flex flex-col items-center justify-center px-6 text-center">
+                <div class="loader mb-6"></div>
+                <h2 class="text-xl font-bold text-[#333] mb-2">DJ Selecting...</h2>
+                <p class="text-sm text-gray-500 animate-pulse">今のあなたにぴったりの曲を選んでいます</p>
+                <div class="mt-8 flex gap-1">
+                    <div class="w-1 h-8 bg-gray-200 animate-pulse"></div>
+                    <div class="w-1 h-12 bg-gray-300 animate-pulse" style="animation-delay: 0.1s"></div>
+                    <div class="w-1 h-6 bg-gray-200 animate-pulse" style="animation-delay: 0.2s"></div>
+                    <div class="w-1 h-10 bg-gray-300 animate-pulse" style="animation-delay: 0.3s"></div>
+                    <div class="w-1 h-4 bg-gray-200 animate-pulse" style="animation-delay: 0.4s"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 4: Result -->
+        <div id="result-view" class="view">
+            <div class="pt-6 px-4 pb-10">
+                <div class="text-center mb-4">
+                    <p class="text-xs font-bold text-gray-400 tracking-widest">RECOMMEND PLAYLIST</p>
+                </div>
+
+                <!-- Playlist Card -->
+                <div id="result-card" class="result-card bg-[#191414] rounded-[24px] p-6 shadow-2xl text-center mb-8 relative overflow-hidden text-white">
+                    <!-- Background Blur -->
+                    <div class="absolute inset-0 bg-gradient-to-b from-gray-800 to-black opacity-80"></div>
+                    
+                    <div class="relative z-10">
+                        <!-- Cover Art (Placeholder) -->
+                        <div id="playlist-cover" class="w-48 h-48 mx-auto bg-gray-700 shadow-lg mb-6 flex items-center justify-center text-4xl relative group overflow-hidden">
+                            <!-- Dynamic Content will be inserted here -->
+                            <span class="relative z-10">🎵</span>
+                            <div class="absolute inset-0 bg-gradient-to-tr from-[#00D1C1] to-[#A085E8] opacity-50 group-hover:scale-110 transition duration-700"></div>
+                        </div>
+
+                        <h2 class="text-2xl font-bold mb-1" id="playlist-title">Weekend Party Tune</h2>
+                        <p class="text-xs text-gray-400 mb-6" id="playlist-desc">テンションを上げたいあなたへ送る最強ミックス</p>
+
+                        <!-- Spotify Button -->
+                        <a href="https://open.spotify.com/" target="_blank" class="spotify-btn w-full py-3 rounded-full font-bold flex items-center justify-center gap-2 mb-4 hover:scale-105 transition">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.48.66.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
+                            <span>Spotifyで聴く</span>
+                        </a>
+
+                        <div class="flex justify-center gap-4 text-[10px] text-gray-500">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-500"></span>Selected by ahamo</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ahamo Context Marketing -->
+                <div class="bg-white rounded-[20px] p-5 shadow-sm border border-gray-200 mb-6 relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-20 h-20 bg-[#EAFF00] rounded-full opacity-20"></div>
+                    <div class="relative z-10 flex gap-4">
+                        <div class="text-3xl">📶</div>
+                        <div>
+                            <div class="font-bold text-[#333] text-sm mb-1">通信制限、気にしてない？</div>
+                            <p class="text-xs text-gray-500 leading-relaxed mb-2">
+                                ahamoなら基本<span class="font-bold text-[#00D1C1]">30GB</span>、大盛りなら<span class="font-bold text-[#FF5C5C]">110GB</span>！<br>
+                                高音質での音楽ストリーミングも、動画も、テザリングも余裕で楽しめます。
+                            </p>
+                            <a href="https://ahamo.com" target="_blank" class="text-[10px] font-bold text-[#2E6EE6] underline">
+                                ahamoのプランを見る &gt;
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Share Buttons -->
+                <button onclick="shareResult()" class="w-full bg-[#333] text-white font-bold py-4 rounded-full shadow-md active:opacity-90 transition flex items-center justify-center gap-3 mb-4">
+                    <svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>
+                    <span>結果を友だちにシェア</span>
+                </button>
+                
+                <button onclick="resetDiagnosis()" class="block w-full text-center text-xs text-gray-400 py-2 underline">
+                    最初から診断する
+                </button>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- LIFF SDK -->
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+    <script>
+        // DOM Elements
+        const views = {
+            lp: document.getElementById('lp-view'),
+            quiz: document.getElementById('quiz-view'),
+            analyze: document.getElementById('analyze-view'),
+            result: document.getElementById('result-view')
+        };
+        
+        // State
+        let currentQuestion = 1;
+        const totalQuestions = 3;
+        let answers = []; 
+
+        // Playlist Data (Mock)
+        const playlists = {
+            'A': {
+                title: "Maximum Energy Mix",
+                desc: "テンションMAX！ドライブやワークアウトに最適な、疾走感あふれるプレイリスト。",
+                color: "from-[#FF5C5C] to-[#FBB03B]",
+                icon: "🔥"
+            },
+            'B': {
+                title: "Chill & Relax Night",
+                desc: "一日の終わりに。心を落ち着かせるメロウなビートと優しい歌声。",
+                color: "from-[#00D1C1] to-[#2E6EE6]",
+                icon: "🌙"
+            },
+            'C': {
+                title: "Focus Flow",
+                desc: "集中力を高めるインストゥルメンタルと環境音の融合。作業用BGMに。",
+                color: "from-[#A085E8] to-[#6C4BA8]",
+                icon: "🧠"
+            }
+        };
+
+        // Navigation
+        function switchView(viewName) {
+            Object.values(views).forEach(el => {
+                el.classList.remove('active');
+                el.style.display = 'none';
+            });
+            const target = views[viewName];
+            target.style.display = 'block';
+            void target.offsetWidth; 
+            target.classList.add('active');
+            window.scrollTo(0, 0);
+        }
+
+        function startDiagnosis() {
+            currentQuestion = 1;
+            answers = [];
+            updateProgress();
+            switchView('quiz');
+        }
+
+        function answer(qIndex, choice) {
+            answers.push(choice);
+            
+            if (currentQuestion < totalQuestions) {
+                currentQuestion++;
+                // Update dots
+                updateProgress();
+                
+                // Show next question with slight delay
+                setTimeout(() => {
+                    showQuestion(currentQuestion);
+                }, 200);
+            } else {
+                showAnalysis();
+            }
+        }
+
+        function showQuestion(num) {
+            document.querySelectorAll('.question-slide').forEach(el => el.classList.add('hidden'));
+            const nextQ = document.getElementById(`q${num}`);
+            nextQ.classList.remove('hidden');
+            nextQ.classList.add('fade-in');
+        }
+
+        function updateProgress() {
+            for (let i = 1; i <= totalQuestions; i++) {
+                const dot = document.getElementById(`dot-${i}`);
+                if (i <= currentQuestion) {
+                    dot.classList.remove('bg-gray-200');
+                    dot.classList.add('bg-[#00D1C1]');
+                } else {
+                    dot.classList.add('bg-gray-200');
+                    dot.classList.remove('bg-[#00D1C1]');
+                }
+            }
+        }
+
+        function showAnalysis() {
+            switchView('analyze');
+            setTimeout(() => {
+                calculateResult();
+                switchView('result');
+            }, 2000);
+        }
+
+        function calculateResult() {
+            // Simple Logic: mostly based on Q1 (Mood)
+            // A = High Energy, B = Chill
+            // Use random variance or other Qs for flavor if needed
+            
+            const mood = answers[0]; 
+            let resultKey = 'A';
+            
+            if (mood === 'B') {
+                resultKey = 'B';
+            }
+            
+            // If they chose "Nature" (Q2=C) or "Cleaning" (Q3=C), maybe suggest Focus/Nature
+            if (answers[1] === 'C' || answers[2] === 'C') {
+                resultKey = 'C';
+            }
+
+            const data = playlists[resultKey];
+            
+            // Render Result
+            document.getElementById('playlist-title').textContent = data.title;
+            document.getElementById('playlist-desc').textContent = data.desc;
+            
+            // Update Cover Art Style
+            const cover = document.getElementById('playlist-cover');
+            cover.innerHTML = `<span class="relative z-10">${data.icon}</span><div class="absolute inset-0 bg-gradient-to-tr ${data.color} opacity-80"></div>`;
+        }
+
+        function shareResult() {
+            // Mock Share
+            if (typeof liff !== 'undefined' && liff.isLoggedIn()) {
+                 const title = document.getElementById('playlist-title').textContent;
+                 liff.sendMessages([{
+                    type: 'text',
+                    text: `今の気分にぴったりのプレイリストは「${title}」でした！\n#ahamoMusicMood`
+                }]).then(() => {
+                    alert('シェアしました！');
+                }).catch((err) => {
+                    console.log('error', err);
+                    alert('シェア完了(Simulation)');
+                });
+            } else {
+                alert('LINEでシェア画面が開きます（Simulation）');
+            }
+        }
+
+        function resetDiagnosis() {
+            startDiagnosis();
+            // Reset questions visibility
+            document.querySelectorAll('.question-slide').forEach(el => el.classList.add('hidden'));
+            document.getElementById('q1').classList.remove('hidden');
+        }
+
+        // Initialize LIFF
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                liff.init({ liffId: "LIFF_ID_PLACEHOLDER" })
+                    .then(() => {
+                        console.log("LIFF Initialized");
+                    })
+                    .catch((err) => {
+                        console.log("LIFF Init Error:", err);
+                    });
+            } catch (e) {
+                console.log("LIFF not loaded");
+            }
+        });
+    </script>
+</body>
+</html>
